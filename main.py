@@ -45,10 +45,18 @@ def verdict_beat(script: Script) -> str:
     return script.verdict
 
 
+def normalize_beat(beat: str) -> str:
+    """Collapse all internal whitespace so a beat stays on one line."""
+    return " ".join(beat.split())
+
+
 def assemble(cast: Cast, script: Script) -> str:
     """Join the three beats in telling order with single spaces."""
     beats = (denial_beat(script), theft_beat(cast, script), verdict_beat(script))
-    return " ".join(beat.strip() for beat in beats if beat.strip())
+    normalized = tuple(normalize_beat(beat) for beat in beats)
+    if any(not beat for beat in normalized):
+        raise ValueError("every beat of the excuse must contain text")
+    return " ".join(normalized)
 
 
 def validation_checks(line: str, cast: Cast) -> tuple[tuple[bool, str], ...]:
@@ -58,8 +66,12 @@ def validation_checks(line: str, cast: Cast) -> tuple[tuple[bool, str], ...]:
         ("\n" not in line and "\r" not in line, "excuse must be one line"),
         (len(line) <= MAX_CHARS, f"excuse is {len(line)} characters, over {MAX_CHARS}"),
         (cast.animal in line, "the animal must appear"),
+        (line.count(cast.animal) == 1, "the animal should appear exactly once"),
         (cast.place in line, "the place must appear"),
         (cast.stolen in line, "the stolen item must appear"),
+        (cast.message in line, "the ignored message must appear"),
+        (line == line.strip(), "excuse must not have leading or trailing space"),
+        ("\t" not in line, "excuse must not contain tabs"),
         (line.endswith("."), "excuse should end with a full stop"),
         ("  " not in line, "beats must be single-spaced"),
     )
