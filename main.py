@@ -1,79 +1,101 @@
 """Delegated to a Raccoon.
 
-A tiny program that assembles one excuse for a forgotten reply from its
-named parts, checks the result, and writes it for judging.
+Assembles one excuse for a forgotten reply beat by beat — denial,
+theft, verdict — validates the finished line, and writes it out.
 """
 
 from dataclasses import dataclass
 from pathlib import Path
 
+MAX_CHARS = 200
+
 
 @dataclass(frozen=True)
-class Scene:
-    """The concrete details that make the excuse specific."""
+class Cast:
+    """Who did what, where: the specifics that sell the excuse."""
 
-    place: str
     animal: str
+    place: str
     stolen: str
     message: str
 
 
 @dataclass(frozen=True)
-class Excuse:
-    """The beats of the excuse, in the order they are told."""
+class Script:
+    """The fixed wording around the cast's cameo."""
 
-    scene: Scene
     denial: str
     promise: str
     verdict: str
 
-    def assemble(self) -> str:
-        scene = self.scene
-        return (
-            f"{self.denial} The {scene.animal} who stole my "
-            f"{scene.stolen} at the {scene.place} read your "
-            f"{scene.message} and said, '{self.promise}' {self.verdict}"
-        )
+
+def denial_beat(script: Script) -> str:
+    return script.denial
 
 
-def build_excuse() -> Excuse:
-    return Excuse(
-        scene=Scene(
-            place="laundromat",
-            animal="raccoon",
-            stolen="phone",
-            message="text",
-        ),
+def theft_beat(cast: Cast, script: Script) -> str:
+    return (
+        f"The {cast.animal} who stole my {cast.stolen} at the "
+        f"{cast.place} read your {cast.message} and said, "
+        f"'{script.promise}'"
+    )
+
+
+def verdict_beat(script: Script) -> str:
+    return script.verdict
+
+
+def assemble(cast: Cast, script: Script) -> str:
+    """Join the three beats in telling order with single spaces."""
+    beats = (denial_beat(script), theft_beat(cast, script), verdict_beat(script))
+    return " ".join(beat.strip() for beat in beats if beat.strip())
+
+
+def validation_checks(line: str, cast: Cast) -> tuple[tuple[bool, str], ...]:
+    """Each check as (passed, failure message), evaluated up front."""
+    return (
+        (bool(line), "excuse must not be empty"),
+        ("\n" not in line and "\r" not in line, "excuse must be one line"),
+        (len(line) <= MAX_CHARS, f"excuse is {len(line)} characters, over {MAX_CHARS}"),
+        (cast.animal in line, "the animal must appear"),
+        (cast.place in line, "the place must appear"),
+        (cast.stolen in line, "the stolen item must appear"),
+        (line.endswith("."), "excuse should end with a full stop"),
+        ("  " not in line, "beats must be single-spaced"),
+    )
+
+
+def self_check(line: str, cast: Cast) -> None:
+    for passed, message in validation_checks(line, cast):
+        assert passed, message
+
+
+def write_entry(line: str, destinations: tuple[Path, ...] = (Path("/output/entry.txt"), Path("entry.txt"))) -> Path:
+    """Write to the first destination that accepts the entry."""
+    last_error: OSError | None = None
+    for output in destinations:
+        try:
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text(line, encoding="utf-8")
+            return output
+        except OSError as error:
+            last_error = error
+    raise last_error  # type: ignore[misc]
+
+
+def build_line() -> tuple[str, Cast]:
+    cast = Cast(animal="raccoon", place="laundromat", stolen="phone", message="text")
+    script = Script(
         denial="I didn't ignore you; I delegated.",
         promise="I've got this.",
         verdict="Apparently, it did not.",
     )
-
-
-def self_check(line: str, scene: Scene) -> None:
-    assert line, "excuse must not be empty"
-    assert "\n" not in line and "\r" not in line, "excuse must be one line"
-    assert len(line) <= 200, f"excuse is {len(line)} characters, over 200"
-    assert scene.animal in line, "the animal must appear"
-    assert scene.place in line, "the place must appear"
-    assert line.endswith("."), "excuse should end with a full stop"
-
-
-def write_entry(line: str) -> Path:
-    output = Path("/output/entry.txt")
-    try:
-        output.parent.mkdir(parents=True, exist_ok=True)
-        output.write_text(line, encoding="utf-8")
-    except OSError:
-        output = Path("entry.txt")
-        output.write_text(line, encoding="utf-8")
-    return output
+    return assemble(cast, script), cast
 
 
 def main() -> None:
-    excuse = build_excuse()
-    line = excuse.assemble()
-    self_check(line, excuse.scene)
+    line, cast = build_line()
+    self_check(line, cast)
     write_entry(line)
     print(line)
 
