@@ -1,4 +1,4 @@
-"""Raccoon Read Receipt.
+"""Delegated to a Raccoon.
 
 A tiny program that assembles one excuse for a forgotten reply from its
 named parts, checks the result, and writes it for judging.
@@ -12,7 +12,6 @@ from pathlib import Path
 class Scene:
     """The concrete details that make the excuse specific."""
 
-    time: str
     place: str
     animal: str
     stolen: str
@@ -24,35 +23,30 @@ class Excuse:
     """The beats of the excuse, in the order they are told."""
 
     scene: Scene
-    apology: str
-    theft_verb: str
-    reading_verb: str
-    assumption: str
+    denial: str
+    promise: str
+    verdict: str
 
     def assemble(self) -> str:
         scene = self.scene
-        culprit = f"a {scene.place} {scene.animal}"
         return (
-            f"{self.apology}: at {scene.time}, {culprit} "
-            f"{self.theft_verb} my {scene.stolen}, "
-            f"{self.reading_verb} your {scene.message}, "
-            f"and {self.assumption}."
+            f"{self.denial} The {scene.animal} who stole my "
+            f"{scene.stolen} at the {scene.place} read your "
+            f"{scene.message} and said, '{self.promise}' {self.verdict}"
         )
 
 
 def build_excuse() -> Excuse:
     return Excuse(
         scene=Scene(
-            time="11:42 p.m.",
             place="laundromat",
             animal="raccoon",
             stolen="phone",
             message="text",
         ),
-        apology="Sorry I forgot to reply",
-        theft_verb="stole",
-        reading_verb="read",
-        assumption="I assumed it would answer",
+        denial="I didn't ignore you; I delegated.",
+        promise="I've got this.",
+        verdict="Apparently, it did not.",
     )
 
 
@@ -60,9 +54,9 @@ def self_check(line: str, scene: Scene) -> None:
     assert line, "excuse must not be empty"
     assert "\n" not in line and "\r" not in line, "excuse must be one line"
     assert len(line) <= 200, f"excuse is {len(line)} characters, over 200"
-    assert scene.time in line, "the exact time must appear"
     assert scene.animal in line, "the animal must appear"
-    assert line.endswith("."), "excuse should be a complete sentence"
+    assert scene.place in line, "the place must appear"
+    assert line.endswith("."), "excuse should end with a full stop"
 
 
 def write_entry(line: str) -> Path:
